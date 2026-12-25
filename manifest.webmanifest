@@ -1,7 +1,7 @@
 {
   "name": "Night Shift",
   "short_name": "Night Shift",
-  "start_url": "./",
+  "start_url": "./?fp",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#08060c",
