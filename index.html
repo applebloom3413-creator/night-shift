@@ -1,0 +1,163 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Night Shift</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Night Shift">
+<meta name="theme-color" content="#050408">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --bg: #08060c; --btn: #18141f; --btn-hi: #241e2e; --ink: #6a6078; --red: #6a1c22; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--bg);
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  /* on a computer: the picture, with the keyboard keys written underneath */
+  #console { position: fixed; inset: 0; padding: 10px; display: grid; grid-template-rows: auto 1fr; gap: 10px; max-width: 1000px; margin: 0 auto; }
+  #screen-wrap { width: 100%; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  #display { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; box-shadow: 0 0 0 1px #1c1824, 0 0 40px #000; }
+  body:not(.touch) #controls > .ctl { display: none; }
+  #keys { color: #6a6078; font-size: 13px; text-align: center; line-height: 1.6; padding-top: 6px; }
+  #keys b { color: #b8acc8; }
+
+  /* on a tablet or phone: the picture as big as you like, and every button sits wherever you put it
+     (main.js places them; SETUP changes sizes and lets you drag them around) */
+  body.touch #console { display: block; padding: 0; max-width: none; }
+  body.touch #screen-wrap { position: absolute; aspect-ratio: auto; }
+  body.touch #controls { position: absolute; inset: 0; pointer-events: none; }
+  body.touch #controls > .ctl { display: block; }
+  body.touch #keys { display: none; }
+  .ctl {
+    position: absolute; left: 0; top: 0; pointer-events: auto; touch-action: none;
+    transform: translate(-50%, -50%) scale(var(--s, 1)); opacity: var(--op, 1);
+  }
+  #dpad { width: 150px; height: 150px; }
+  #dpad .arm { position: absolute; background: var(--btn); border-radius: 6px; box-shadow: inset 0 1px 0 var(--btn-hi), 0 3px 0 #000; }
+  #dpad .h { left: 0; right: 0; top: 50px; height: 50px; }
+  #dpad .v { top: 0; bottom: 0; left: 50px; width: 50px; }
+  #dpad .tick { position: absolute; width: 0; height: 0; border: 7px solid transparent; opacity: .5; }
+  #dpad .tick.up { left: 68px; top: 10px; border-bottom-color: var(--ink); }
+  #dpad .tick.down { left: 68px; bottom: 10px; border-top-color: var(--ink); }
+  #dpad .tick.left { top: 68px; left: 10px; border-right-color: var(--ink); }
+  #dpad .tick.right { top: 68px; right: 10px; border-left-color: var(--ink); }
+  #dpad[data-dir~="up"] .tick.up { opacity: 1; border-bottom-color: #b0a0c0; }
+  #dpad[data-dir~="down"] .tick.down { opacity: 1; border-top-color: #b0a0c0; }
+  #dpad[data-dir~="left"] .tick.left { opacity: 1; border-right-color: #b0a0c0; }
+  #dpad[data-dir~="right"] .tick.right { opacity: 1; border-left-color: #b0a0c0; }
+  /* thumbsticks: a ring, and a knob that follows your thumb */
+  .stick { width: 150px; height: 150px; border-radius: 50%; background: rgba(24, 20, 31, .75); box-shadow: inset 0 0 0 3px #241e2e, 0 4px 0 #000; }
+  .stick .knob {
+    position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%;
+    background: #2a2334; box-shadow: inset 0 2px 0 #3a3046, 0 3px 0 #000; pointer-events: none;
+  }
+  .stick .label { position: absolute; left: 0; right: 0; bottom: -20px; text-align: center; color: var(--ink); font-size: 10px; font-weight: 800; letter-spacing: 2px; }
+  .stick.on .knob { background: #3a3046; }
+  .round {
+    width: 76px; height: 76px; border-radius: 50%;
+    background: var(--btn); color: #8a7c98; font-weight: 800; font-size: 20px;
+    align-items: center; justify-content: center; flex-direction: column; line-height: 1;
+    box-shadow: inset 0 2px 0 var(--btn-hi), 0 4px 0 #000;
+  }
+  body.touch #controls > .round, body.touch #controls > .pill { display: flex; }
+  .round small { font-size: 9px; font-weight: 700; letter-spacing: 1px; margin-top: 3px; opacity: .8; }
+  .round.mini { width: 60px; height: 60px; font-size: 13px; letter-spacing: 1px; }
+  #btn-a { color: #c06068; box-shadow: inset 0 2px 0 #3a1c24, 0 4px 0 #000, 0 0 0 2px var(--red); }
+  #btn-b { color: #7890c0; }
+  #btn-run { color: #c8a050; }
+  #btn-light { color: #8a8498; }
+  #btn-light.lit { background: #3a3414; color: #fff0b0; box-shadow: inset 0 2px 0 #5a5020, 0 4px 0 #000, 0 0 0 2px #a89a40; }
+  #btn-run.lit { background: #3a2c14; color: #f0c870; box-shadow: inset 0 2px 0 #5a4420, 0 4px 0 #000, 0 0 0 2px #8a6a28; }
+  .round.on { background: var(--btn-hi); box-shadow: inset 0 2px 0 #000; }
+  /* an invisible ring around each button, so a near miss still counts */
+  .round::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; }
+  .pill {
+    width: 80px; height: 26px; border-radius: 13px; background: var(--btn); color: var(--ink);
+    font-size: 10px; font-weight: 800; letter-spacing: 2px; align-items: center; justify-content: center;
+    box-shadow: 0 3px 0 #000;
+  }
+  .pill.on { background: var(--btn-hi); box-shadow: none; }
+  /* moving buttons around */
+  body.editing .ctl { outline: 2px dashed #c8a050; outline-offset: 6px; opacity: 1; }
+  body.editing .ctl.dragging { outline-color: #f0e4c8; }
+
+  /* the SETUP menu */
+  #setup, #edit-bar { position: fixed; z-index: 10; color: #d8d0e0; font-weight: 700; }
+  #setup { inset: 0; background: rgba(4, 2, 8, .72); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #setup[hidden], #edit-bar[hidden] { display: none; }
+  #setup .box { background: #120e18; border: 2px solid #2e2638; border-radius: 12px; padding: 16px 18px; width: min(430px, 100%); box-shadow: 0 10px 40px #000; }
+  #setup h2 { margin: 0 0 12px; font-size: 15px; letter-spacing: 4px; color: #c8a050; text-align: center; }
+  #setup .row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  #setup .row[hidden] { display: none; }
+  #setup .val { min-width: 56px; text-align: center; color: #f0e4c8; }
+  #setup .step { display: flex; align-items: center; gap: 6px; }
+  #setup button, #edit-bar button {
+    font: inherit; font-size: 14px; color: #d8d0e0; background: #241e2e; border: 0; border-radius: 8px;
+    min-width: 44px; height: 40px; padding: 0 12px; box-shadow: 0 3px 0 #000;
+  }
+  #setup button:active, #edit-bar button:active { background: #3a3046; }
+  #setup .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #setup .btns button { flex: 1 1 30%; }
+  #setup .done { width: 100%; margin-top: 12px; background: #3a2c14; color: #f0c870; }
+  #edit-bar { left: 50%; top: 50%; transform: translate(-50%, -50%); background: #120e18; border: 2px solid #c8a050; border-radius: 10px; padding: 8px 10px 8px 14px; display: flex; align-items: center; gap: 12px; font-size: 14px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="console">
+  <div id="screen-wrap"><canvas id="display" width="320" height="180"></canvas></div>
+  <div id="controls">
+    <div id="dpad" class="ctl" data-id="move">
+      <div class="arm h"></div><div class="arm v"></div>
+      <div class="tick up"></div><div class="tick down"></div><div class="tick left"></div><div class="tick right"></div>
+    </div>
+    <div id="stick-move" class="ctl stick" data-id="move"><div class="knob"></div><div class="label">WALK</div></div>
+    <div id="stick-look" class="ctl stick" data-id="look"><div class="knob"></div><div class="label">LOOK</div></div>
+    <div class="round ctl" id="btn-a" data-btn="a" data-id="a">A</div>
+    <div class="round ctl" id="btn-b" data-btn="b" data-id="b">B<small>TIPTOE</small></div>
+    <div class="round mini ctl" id="btn-run" data-btn="run" data-id="run">RUN</div>
+    <div class="round mini ctl lit" id="btn-light" data-btn="light" data-id="light">LIGHT</div>
+    <div class="pill ctl" data-btn="start" data-id="start">START</div>
+    <div class="pill ctl" id="btn-setup" data-id="setup">SETUP</div>
+    <div id="keys"><b>Arrow keys</b> walk &nbsp;&middot;&nbsp; <b>A</b> or click the screen to pick up and use things &nbsp;&middot;&nbsp; hold <b>B</b> to tiptoe &nbsp;&middot;&nbsp; <b>R</b> run &nbsp;&middot;&nbsp; <b>F</b> flashlight on/off &nbsp;&middot;&nbsp; <b>Enter</b> for your work order &nbsp;&middot;&nbsp; game controllers work too</div>
+  </div>
+</div>
+<div id="setup" hidden>
+  <div class="box">
+    <h2>SETUP</h2>
+    <div class="row"><span>Picture size</span><span class="step"><button data-set="screen" data-d="-1">&minus;</button><span class="val" id="v-screen"></span><button data-set="screen" data-d="1">+</button></span></div>
+    <div class="row"><span>Button size</span><span class="step"><button data-set="size" data-d="-1">&minus;</button><span class="val" id="v-size"></span><button data-set="size" data-d="1">+</button></span></div>
+    <div class="row"><span>See-through buttons</span><span class="step"><button data-set="fade" data-d="-1">&minus;</button><span class="val" id="v-fade"></span><button data-set="fade" data-d="1">+</button></span></div>
+    <div class="row" id="row-look"><span>Look speed</span><span class="step"><button data-set="look" data-d="-1">&minus;</button><span class="val" id="v-look"></span><button data-set="look" data-d="1">+</button></span></div>
+    <div class="btns">
+      <button id="s-move">Move buttons</button>
+      <button id="s-swap">Swap sides</button>
+      <button id="s-reset">Reset</button>
+    </div>
+    <button class="done" id="s-done">Back to work</button>
+  </div>
+</div>
+<div id="edit-bar" hidden>Drag the buttons where you want them <button id="e-done">DONE</button></div>
+<script src="js/pixel.js"></script>
+<script src="js/font.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/light.js"></script>
+<script src="js/gen.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/art.js"></script>
+<script src="js/talk.js"></script>
+<script src="js/play.js"></script>
+<script src="js/weeper.js"></script>
+<script src="js/shift.js"></script>
+<script>if (FPMODE) document.write('<script src="lib/three.min.js"><\/script><script src="js/fp.js"><\/script>');</script>
+<script src="js/main.js"></script>
+<script>if (location.search.includes('dev')) document.write('<script src="tools/dev.js"><\/script>');</script>
+</body>
+</html>
